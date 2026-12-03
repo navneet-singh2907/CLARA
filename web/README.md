@@ -9,7 +9,7 @@ The UI connects to the FastAPI backend through `NEXT_PUBLIC_API_BASE_URL` and di
 Start the Python API in one terminal:
 
 ```powershell
-cd C:\Users\navni\CLARA
+Set-Location C:\path\to\CLARA
 .\.venv\Scripts\Activate.ps1
 .\.venv\Scripts\python.exe -m uvicorn loan_pipeline.api.app:app --host 127.0.0.1 --port 8000 --reload
 ```
@@ -17,7 +17,7 @@ cd C:\Users\navni\CLARA
 Start the Next.js app in another terminal:
 
 ```powershell
-cd C:\Users\navni\CLARA\web
+Set-Location C:\path\to\CLARA\web
 npm.cmd install
 npm.cmd run dev
 ```

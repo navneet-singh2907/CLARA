@@ -40,7 +40,7 @@ Render, Railway, Fly.io, or a small VM.
 Start the API:
 
 ```powershell
-cd C:\Users\nsingh1\CLARA
+Set-Location C:\path\to\CLARA
 .\.venv\Scripts\Activate.ps1
 .\.venv\Scripts\python.exe -m uvicorn loan_pipeline.api.app:app --host 127.0.0.1 --port 8000 --reload
 ```
@@ -48,7 +48,7 @@ cd C:\Users\nsingh1\CLARA
 Start the web UI:
 
 ```powershell
-cd C:\Users\nsingh1\CLARA\web
+Set-Location C:\path\to\CLARA\web
 npm.cmd install
 $env:NEXT_PUBLIC_API_BASE_URL="http://127.0.0.1:8000"
 npm.cmd run dev
