@@ -352,7 +352,7 @@ def judge_agreement_stream(request: Request) -> StreamingResponse:
 @app.get("/judge-agreement")
 def judge_agreement(request: Request) -> dict:
     enforce_rate_limit(request, "expensive")
-    return run_inter_rater_report(gold_path=WEEK4_GOLD_SET_JSON, cases_path=WEEK4_SBA_LOANS_CSV)
+    return run_inter_rater_report(examples=load_gold_suite())
 
 
 @app.post("/judge-agreement/packet")

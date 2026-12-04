@@ -48,26 +48,29 @@ def run_inter_rater_report(
     progress_callback: ProgressCallback | None = None,
     gold_path: Path | None = None,
     cases_path: Path | None = None,
+    *,
+    examples: list[tuple[LoanCase, GoldLabel]] | None = None,
 ) -> dict[str, Any]:
-    case_rows = load_sba_demo_cases(cases_path) if cases_path else load_sba_demo_cases()
-    cases = {loan_case.case_id: loan_case for loan_case in case_rows}
-    labels = load_gold_labels(gold_path) if gold_path else load_gold_labels()
+    if examples is None:
+        case_rows = load_sba_demo_cases(cases_path) if cases_path else load_sba_demo_cases()
+        cases = {loan_case.case_id: loan_case for loan_case in case_rows}
+        labels = load_gold_labels(gold_path) if gold_path else load_gold_labels()
+        examples = [(cases[label.case_id], label) for label in labels]
     if case_ids is not None:
-        labels_by_id = {label.case_id: label for label in labels}
-        labels = [labels_by_id[case_id] for case_id in case_ids if case_id in labels_by_id]
+        examples_by_id = {label.case_id: (case, label) for case, label in examples}
+        examples = [examples_by_id[case_id] for case_id in case_ids if case_id in examples_by_id]
     if case_limit is not None:
-        labels = labels[:case_limit]
-    label_order = {label.case_id: index for index, label in enumerate(labels)}
+        examples = examples[:case_limit]
+    label_order = {label.case_id: index for index, (_, label) in enumerate(examples)}
 
     pair_scores: list[JudgePairScore] = []
     errors: list[str] = []
-    total_cases = len(labels)
+    total_cases = len(examples)
     completed_cases = 0
 
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = {
-            executor.submit(_score_one_case, cases[label.case_id], label): label
-            for label in labels
+            executor.submit(_score_one_case, case, label): label for case, label in examples
         }
         for future in as_completed(futures):
             label = futures[future]
@@ -81,6 +84,7 @@ def run_inter_rater_report(
 
     pair_scores.sort(key=lambda score: label_order[score.case_id])
     result = summarize_inter_rater_agreement(pair_scores)
+    result["requested_cases"] = total_cases
     if errors:
         result["errors"] = errors
     return result

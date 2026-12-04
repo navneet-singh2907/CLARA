@@ -5,6 +5,7 @@ import json
 from fastapi.testclient import TestClient
 
 import loan_pipeline.api.app as api_app
+import loan_pipeline.eval.inter_rater as inter_rater
 import loan_pipeline.graph.orchestrator as orchestrator
 from loan_pipeline.api.app import app
 from loan_pipeline.api.rate_limit import reset_rate_limits
@@ -213,22 +214,50 @@ def test_api_review_stream_endpoint() -> None:
     assert '"case_id": "HOLD-001"' in holdout_response.text
 
 
-def test_judge_agreement_stream_emits_activity_logs() -> None:
+def test_judge_agreement_stream_scores_the_full_gold_set() -> None:
     events = list(stream_judge_agreement_events())
 
+    assert '"total_cases": 100' in events[0]
     assert any(event.startswith("event: judge_activity") for event in events)
     assert any("judge_pair_configured" in event for event in events)
     assert any("agreement_computed" in event for event in events)
+    progress = [event for event in events if event.startswith("event: progress")]
+    assert len(progress) == 100
+    assert '"completed": 100, "total": 100' in progress[-1]
+    assert events[-1].startswith("event: run_completed")
+    result = json.loads(events[-1].split("data: ", 1)[1])
+    assert result["cases"] == result["requested_cases"] == 100
+    assert sum(row["tier"] == "holdout" for row in result["case_rows"]) == 50
+
+
+def test_judge_agreement_stream_reports_partial_results(monkeypatch) -> None:
+    score_one_case = inter_rater._score_one_case
+
+    def score_with_one_failure(case, label):
+        if case.case_id == "HOLD-001":
+            raise RuntimeError("Synthetic judge failure")
+        return score_one_case(case, label)
+
+    monkeypatch.setattr(inter_rater, "_score_one_case", score_with_one_failure)
+    events = list(stream_judge_agreement_events())
+
+    assert events[-1].startswith("event: run_completed")
+    result = json.loads(events[-1].split("data: ", 1)[1])
+    assert result["requested_cases"] == 100
+    assert result["cases"] == 99
+    assert result["errors"] == ["HOLD-001: Synthetic judge failure"]
 
 
 def test_api_evaluation_endpoint() -> None:
     client = TestClient(app)
 
+    readiness = client.get("/readiness")
     response = client.get("/evaluation")
 
+    assert readiness.status_code == 200
     assert response.status_code == 200
     summary = response.json()["summary"]
-    assert summary["overall"]["cases"] == 100
+    assert summary["overall"]["cases"] == readiness.json()["gold_set_cases"] == 100
     assert summary["by_tier"]["holdout"]["cases"] == 50
 
 
@@ -310,7 +339,9 @@ def test_api_judge_agreement_endpoint() -> None:
     response = client.get("/judge-agreement")
 
     assert response.status_code == 200
-    assert response.json()["cases"] == 50
+    payload = response.json()
+    assert payload["cases"] == payload["requested_cases"] == 100
+    assert sum(row["tier"] == "holdout" for row in payload["case_rows"]) == 50
 
 
 def test_api_packet_judge_agreement_endpoint() -> None:

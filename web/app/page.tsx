@@ -65,6 +65,7 @@ type DriftResult = {
 
 type JudgeResult = {
   cases: number;
+  requested_cases?: number;
   exact_agreement: number;
   within_one_point_agreement: number;
   average_score_delta: number;
@@ -571,14 +572,49 @@ export default function Home() {
     }
   }
 
-  async function loadJudges() {
+  function loadJudges() {
+    setError("");
+    setJudgeResult(null);
+    setLoadingPanel("judges");
     setActivityLogs((current) => current.filter((item) => item.panel !== "judges"));
-    await runProgressStream("/judge-agreement/stream", "judges", "Running primary/secondary judges");
-    const payload = await loadJson<JudgeResult>("/judge-agreement", "judges");
-    if (payload) {
-      setJudgeResult(payload);
-      finishProgress("judges", "Judge agreement complete");
-    }
+    startProgress("judges", "Running judge agreement", readiness?.gold_set_cases ?? 0);
+
+    const source = new EventSource(`${API_BASE}/judge-agreement/stream`);
+    source.addEventListener("run_started", (message) => {
+      const { total_cases } = JSON.parse(message.data) as { total_cases: number };
+      updateProgress({ total: total_cases, current: "Run started" });
+    });
+    source.addEventListener("progress", (message) => {
+      const { completed, total, current_case } = JSON.parse(message.data) as {
+        completed: number; total: number; current_case: string;
+      };
+      updateProgress({ completed, total, current: current_case });
+    });
+    source.addEventListener("judge_activity", (message) => {
+      const event = JSON.parse(message.data) as Record<string, unknown>;
+      addActivityLog("judges", String(event.step), String(event.message), event);
+    });
+    source.addEventListener("run_completed", (message) => {
+      source.close();
+      setLoadingPanel("");
+      const result = JSON.parse(message.data) as JudgeResult;
+      setJudgeResult(result);
+      const requested = result.requested_cases ?? result.cases;
+      const summary = `Both judges scored ${result.cases} of ${requested} cases.`;
+      addActivityLog("judges", "run_completed", summary);
+      finishProgress("judges", summary);
+    });
+    source.addEventListener("error", (message) => {
+      source.close();
+      setLoadingPanel("");
+      const event = message instanceof MessageEvent && message.data
+        ? JSON.parse(message.data) as { message?: string }
+        : {};
+      const error = event.message || "Judge agreement stream disconnected.";
+      setError(error);
+      addActivityLog("judges", "stream_error", error);
+      failProgress("judges", "Judge agreement failed");
+    });
   }
 
   async function judgeUploadedPacket(file: File) {
@@ -661,78 +697,6 @@ export default function Home() {
     setReportPdfReady(true);
     addActivityLog("report", "pdf_download_ready", "PDF evaluation report is ready for download.");
     finishProgress("report", "PDF report downloaded");
-  }
-
-  function runProgressStream(path: string, panel: string, label: string) {
-    setError("");
-    setLoadingPanel(panel);
-    startProgress(panel, label, 30);
-
-    return new Promise<void>((resolve) => {
-      const source = new EventSource(`${API_BASE}${path}`);
-      source.addEventListener("run_started", (message) => {
-        const parsed = JSON.parse((message as MessageEvent).data) as Record<string, unknown>;
-        addActivityLog(panel, "run_started", `${label} started.`, parsed);
-        updateProgress({
-          total: Number(parsed.total_cases || 30),
-          current: "Run started",
-          status: "running"
-        });
-      });
-      source.addEventListener("progress", (message) => {
-        const parsed = JSON.parse((message as MessageEvent).data) as Record<string, unknown>;
-        if (panel !== "judges") {
-          const completed = Number(parsed.completed || 0);
-          const total = Number(parsed.total || 30);
-          addActivityLog(
-            panel,
-            "progress",
-            `Completed ${String(parsed.current_case || "case")} (${completed} of ${total}).`,
-            {
-              completed_cases: completed,
-              total_cases: total,
-              current_case: parsed.current_case
-            }
-          );
-        }
-        updateProgress({
-          completed: Number(parsed.completed || 0),
-          total: Number(parsed.total || 30),
-          current: String(parsed.current_case || "Running")
-        });
-      });
-      source.addEventListener("judge_activity", (message) => {
-        const parsed = JSON.parse((message as MessageEvent).data) as Record<string, unknown>;
-        addActivityLog(
-          panel,
-          String(parsed.step || "judge_activity"),
-          String(parsed.message || "Judge activity event received."),
-          parsed
-        );
-      });
-      source.addEventListener("run_completed", () => {
-        source.close();
-        setLoadingPanel("");
-        addActivityLog(panel, "run_completed", `${label} completed.`);
-        finishProgress(panel);
-        resolve();
-      });
-      source.addEventListener("error", (message) => {
-        source.close();
-        setLoadingPanel("");
-        const parsed = message instanceof MessageEvent ? JSON.parse(message.data) : {};
-        setError(String(parsed.message || `${panel} failed.`));
-        updateProgress({ completed: 0, status: "error", current: "Failed" });
-        resolve();
-      });
-      source.onerror = () => {
-        source.close();
-        setLoadingPanel("");
-        setError(`CLARA live stream is not connected. Start the backend, then retry. Endpoint: ${API_BASE}${path}`);
-        updateProgress({ completed: 0, status: "error", current: "Stream failed" });
-        resolve();
-      };
-    });
   }
 
   async function downloadPdfPacket() {
@@ -904,6 +868,8 @@ export default function Home() {
     ]);
   }
 
+  const evaluationCaseCount = evalResult?.summary.overall.cases ?? readiness?.gold_set_cases;
+
   return (
     <main className="shell">
       <section className="topbar">
@@ -913,7 +879,7 @@ export default function Home() {
           <p className="lede">
             Credit Loan Analysis & Review Agent for multi-agent small business loan review,
             live orchestration, contradiction handling, counterfactual explanations,
-            gold-set evaluation, and human override audit logs.
+            {evaluationCaseCount ? `${evaluationCaseCount}-case gold-set evaluation` : "gold-set evaluation"}, and human override audit logs.
           </p>
         </div>
         <ReadinessCard readiness={readiness} readinessError={readinessError} isRunning={isRunning} />
@@ -1062,7 +1028,7 @@ export default function Home() {
       {activeTab === "evaluation" && (
         <EvaluationPanel
           result={evalResult}
-          goldSetCases={readiness?.gold_set_cases}
+          goldSetCases={evaluationCaseCount}
           loading={loadingPanel === "evaluation"}
           onRun={loadEvaluation}
           progress={progressState?.panel === "evaluation" ? progressState : null}
@@ -1107,6 +1073,7 @@ export default function Home() {
       {activeTab === "judges" && (
         <JudgePanel
           result={judgeResult}
+          goldSetCases={readiness?.gold_set_cases}
           loading={loadingPanel === "judges"}
           onRun={loadJudges}
           progress={progressState?.panel === "judges" ? progressState : null}
@@ -1192,13 +1159,13 @@ function EvaluationPanel({
       <ActionHeader
         eyebrow={goldSetCases ? `${goldSetCases}-case gold set` : "Gold set"}
         title="Evaluation"
-        detail="Runs the bundled gold-set benchmark in deterministic mode."
+        detail="Compares pipeline outputs against expected results for the full synthetic gold set, without live model calls."
         buttonLabel={loading ? "Running evaluation" : "Run evaluation"}
         onRun={onRun}
         disabled={loading}
       />
       <ProgressPanel progress={progress} />
-      <ActivityLogPanel logs={activityLogs} title="Evaluation Activity Log" emptyMessage="Run evaluation to see per-case scoring activity." />
+      <ActivityLogPanel logs={activityLogs} title="Evaluation Activity Log" emptyMessage="Run evaluation to see benchmark activity and the number of cases scored." />
       {overall ? (
         <>
           <div className="metric-grid">
@@ -1415,6 +1382,7 @@ function DriftPanel({
 
 function JudgePanel({
   result,
+  goldSetCases,
   loading,
   onRun,
   progress,
@@ -1425,6 +1393,7 @@ function JudgePanel({
   onJudgePacket
 }: {
   result: JudgeResult | null;
+  goldSetCases?: number;
   loading: boolean;
   onRun: () => void;
   progress: ProgressState | null;
@@ -1434,6 +1403,9 @@ function JudgePanel({
   packetActivityLogs: ActivityLog[];
   onJudgePacket: (file: File) => void;
 }) {
+  const caseCount = result?.requested_cases ?? (progress?.total || goldSetCases);
+  const judgeTitle = caseCount ? `${caseCount}-Case Judge Agreement` : "Judge Agreement";
+  const unscored = result && result.requested_cases ? result.requested_cases - result.cases : 0;
   return (
     <>
       <section className="panel">
@@ -1500,9 +1472,9 @@ function JudgePanel({
       <section className="panel">
         <ActionHeader
           eyebrow="Gold-set benchmark"
-          title="30-Case Judge Agreement"
-          detail="Measures how often independent judge scores agree across the full gold set."
-          buttonLabel={loading ? "Running judges" : "Run 50-case judge agreement"}
+          title={judgeTitle}
+          detail="Both judges score each review packet to measure agreement across the gold set."
+          buttonLabel={loading ? "Running judges" : `Run ${caseCount ? `${caseCount}-case ` : ""}judge agreement`}
           onRun={onRun}
           disabled={loading}
         />
@@ -1514,8 +1486,11 @@ function JudgePanel({
         />
         {result ? (
           <>
+            {unscored > 0 && (
+              <p className="muted">{unscored} of {caseCount} cases did not receive both judge scores.</p>
+            )}
             <div className="metric-grid">
-              <Metric icon={<Users />} label="Cases" value={String(result.cases)} />
+              <Metric icon={<Users />} label="Cases scored" value={String(result.cases)} />
               <Metric icon={<Scale />} label="Exact agreement" value={pct(result.exact_agreement)} />
               <Metric
                 icon={<BadgeCheck />}
@@ -1532,7 +1507,7 @@ function JudgePanel({
             </p>
           </>
         ) : (
-          <p className="muted">Run the 50-case benchmark when you want evaluation-level inter-rater metrics.</p>
+          <p className="muted">Run the gold-set benchmark to see agreement metrics and cases for manual review.</p>
         )}
       </section>
     </>

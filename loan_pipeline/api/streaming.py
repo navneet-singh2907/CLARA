@@ -11,7 +11,7 @@ from loan_pipeline.config import (
     get_settings,
 )
 from loan_pipeline.eval.drift import fingerprint_review_packet
-from loan_pipeline.eval.gold_suite import load_gold_cases
+from loan_pipeline.eval.gold_suite import load_gold_cases, load_gold_suite
 from loan_pipeline.eval.inter_rater import run_inter_rater_report
 from loan_pipeline.eval.run_eval import load_gold_labels, run_eval
 from loan_pipeline.graph.orchestrator import build_review_graph, run_pipeline
@@ -159,7 +159,8 @@ def stream_evaluation_events() -> Iterable[str]:
 
 
 def stream_judge_agreement_events() -> Iterable[str]:
-    total_cases = len(load_gold_labels(WEEK4_GOLD_SET_JSON))
+    examples = load_gold_suite()
+    total_cases = len(examples)
     settings = get_settings()
     primary_model = settings.primary_judge_model or "local primary judge"
     secondary_model = settings.secondary_judge_model or "local strict secondary judge"
@@ -189,11 +190,8 @@ def stream_judge_agreement_events() -> Iterable[str]:
             sse_event(
                 "judge_activity",
                 {
-                    "step": "case_scored",
-                    "message": (
-                        f"Primary and secondary judges finished scoring {case_id}; "
-                        "agreement deltas will be computed after all cases finish."
-                    ),
+                    "step": "case_processed",
+                    "message": f"Finished processing {case_id} ({completed} of {total}).",
                     "case_id": case_id,
                     "completed": completed,
                     "total": total,
@@ -210,8 +208,7 @@ def stream_judge_agreement_events() -> Iterable[str]:
     def worker() -> None:
         try:
             result = run_inter_rater_report(
-                gold_path=WEEK4_GOLD_SET_JSON,
-                cases_path=WEEK4_SBA_LOANS_CSV,
+                examples=examples,
                 progress_callback=emit_progress,
             )
             event_queue.put(
@@ -232,14 +229,7 @@ def stream_judge_agreement_events() -> Iterable[str]:
             event_queue.put(
                 sse_event(
                     "run_completed",
-                    {
-                        "run_type": "judge_agreement",
-                        "cases": result["cases"],
-                        "exact_agreement": result["exact_agreement"],
-                        "within_one_point_agreement": result["within_one_point_agreement"],
-                        "disagreement_case_count": result["disagreement_case_count"],
-                        "manual_spot_check_cases": result["manual_spot_check_cases"],
-                    },
+                    {"run_type": "judge_agreement", **result},
                 )
             )
         except Exception as exc:

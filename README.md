@@ -549,8 +549,10 @@ risk classifiers across all 100, set `TYPESAFE_API_KEY` locally and run:
 .\.venv\Scripts\python.exe -m scripts.run_jev_eval --dataset gold100 --live --model jev-1.14.0 --output output/gold100-risk.json
 ```
 
-The original Week 4, LangSmith, live evaluation stream, and two-judge benchmarks
-continue to use the original 50 cases. Run the historical Week 4 workflow:
+The dashboard's **Judge Agreement** tab also uses the 100-case suite. Its
+results show how many cases received both judge scores. The historical Week 4
+scripts, LangSmith dataset, and Week 4 live evaluation stream use the original
+50 cases. Run the historical Week 4 workflow:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\week4_export_dataset.py
