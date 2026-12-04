@@ -140,12 +140,13 @@ def test_api_readiness_endpoint() -> None:
     payload = response.json()
     assert payload["api"] == "connected"
     assert payload["app"] == "CLARA"
-    assert payload["gold_set_cases"] == 50
+    assert payload["gold_set_cases"] == 100
     assert payload["difficulty_tiers"] == {
         "adversarial": 15,
         "ambiguous": 10,
         "clean": 10,
         "edge": 10,
+        "holdout": 50,
         "known_failure": 5,
     }
     assert payload["live_drift_available"] is False
@@ -173,16 +174,18 @@ def test_api_readiness_reports_bedrock_available_without_api_key(monkeypatch) ->
     assert payload["live_drift_available"] is True
 
 
-def test_api_cases_endpoint_uses_week4_demo_set() -> None:
+def test_api_cases_endpoint_lists_all_gold_cases_without_labels() -> None:
     client = TestClient(app)
 
     response = client.get("/cases")
 
     assert response.status_code == 200
     payload = response.json()
-    assert len(payload) == 50
+    assert len(payload) == 100
     assert any(item["case_id"].startswith("KF-") for item in payload)
     assert any(item["case_id"].startswith("EDGE-") for item in payload)
+    assert sum(item["tier"] == "holdout" for item in payload) == 50
+    assert all(set(item) == {"case_id", "borrower_name", "tier"} for item in payload)
 
 
 def test_api_root_endpoint_lists_streaming_command() -> None:
@@ -204,6 +207,11 @@ def test_api_review_stream_endpoint() -> None:
     assert "text/event-stream" in response.headers["content-type"]
     assert "event: run_completed" in response.text
 
+    holdout_response = client.get("/review/stream?case_id=HOLD-001")
+    assert holdout_response.status_code == 200
+    assert "event: run_completed" in holdout_response.text
+    assert '"case_id": "HOLD-001"' in holdout_response.text
+
 
 def test_judge_agreement_stream_emits_activity_logs() -> None:
     events = list(stream_judge_agreement_events())
@@ -219,7 +227,9 @@ def test_api_evaluation_endpoint() -> None:
     response = client.get("/evaluation")
 
     assert response.status_code == 200
-    assert response.json()["summary"]["overall"]["cases"] == 50
+    summary = response.json()["summary"]
+    assert summary["overall"]["cases"] == 100
+    assert summary["by_tier"]["holdout"]["cases"] == 50
 
 
 def test_api_ablation_endpoint() -> None:

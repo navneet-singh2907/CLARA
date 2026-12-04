@@ -9,9 +9,9 @@ from loan_pipeline.config import (
     WEEK4_GOLD_SET_JSON,
     WEEK4_SBA_LOANS_CSV,
     get_settings,
-    load_sba_demo_cases,
 )
 from loan_pipeline.eval.drift import fingerprint_review_packet
+from loan_pipeline.eval.gold_suite import load_gold_cases
 from loan_pipeline.eval.inter_rater import run_inter_rater_report
 from loan_pipeline.eval.run_eval import load_gold_labels, run_eval
 from loan_pipeline.graph.orchestrator import build_review_graph, run_pipeline
@@ -38,7 +38,7 @@ def stream_review_events(
     case_id: str,
     review_policy: ReviewPolicy = "sba_reviewer",
 ) -> Iterable[str]:
-    cases = {loan_case.case_id: loan_case for loan_case in load_sba_demo_cases(WEEK4_SBA_LOANS_CSV)}
+    cases = {loan_case.case_id: loan_case for loan_case in load_gold_cases()}
     loan_case = cases.get(case_id)
     if loan_case is None:
         yield sse_event("error", {"message": f"Unknown case_id: {case_id}"})
@@ -280,7 +280,7 @@ def stream_live_drift_events(
         )
         return
 
-    cases = {loan_case.case_id: loan_case for loan_case in load_sba_demo_cases(WEEK4_SBA_LOANS_CSV)}
+    cases = {loan_case.case_id: loan_case for loan_case in load_gold_cases()}
     loan_case = cases.get(case_id)
     if loan_case is None:
         yield sse_event("error", {"run_type": "live_drift", "message": f"Unknown case_id: {case_id}"})

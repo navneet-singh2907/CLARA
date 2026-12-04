@@ -23,11 +23,11 @@ from loan_pipeline.config import (
     WEEK4_GOLD_SET_JSON,
     WEEK4_SBA_LOANS_CSV,
     get_settings,
-    load_sba_demo_cases,
     offline_evaluation_context,
 )
 from loan_pipeline.eval.ablation import run_ablation_study, summarize_ablation_table
 from loan_pipeline.eval.drift import run_drift_study
+from loan_pipeline.eval.gold_suite import load_gold_cases, load_gold_suite
 from loan_pipeline.eval.inter_rater import run_inter_rater_report, run_packet_inter_rater_report
 from loan_pipeline.eval.report import generate_evaluation_report
 from loan_pipeline.eval.report_pdf import build_evaluation_report_pdf
@@ -146,7 +146,7 @@ def health() -> dict[str, str]:
 @app.get("/readiness")
 def readiness() -> dict[str, Any]:
     settings = get_settings()
-    cases = load_sba_demo_cases(WEEK4_SBA_LOANS_CSV)
+    cases = load_gold_cases()
     provider_configured = is_llm_configured(settings)
     live_llm_available = settings.use_llm_agents and provider_configured
     primary_judge_available = provider_configured and bool(settings.primary_judge_model)
@@ -189,7 +189,7 @@ def cases() -> list[dict[str, str]]:
             "borrower_name": loan_case.borrower_name,
             "tier": loan_case.difficulty_tier,
         }
-        for loan_case in load_sba_demo_cases(WEEK4_SBA_LOANS_CSV)
+        for loan_case in load_gold_cases()
     ]
 
 
@@ -213,7 +213,7 @@ def review_pdf(payload: ReviewPdfRequest, request: Request) -> Response:
         loan_case = _loan_case_from_payload(payload.loan_case)
     else:
         cases_by_id = {
-            loan_case.case_id: loan_case for loan_case in load_sba_demo_cases(WEEK4_SBA_LOANS_CSV)
+            loan_case.case_id: loan_case for loan_case in load_gold_cases()
         }
         loan_case = cases_by_id.get(payload.case_id or "")
         if loan_case is None:
@@ -283,7 +283,7 @@ def evaluation_stream(request: Request) -> StreamingResponse:
 def evaluation(request: Request) -> dict:
     enforce_rate_limit(request, "expensive")
     with offline_evaluation_context():
-        return run_eval(gold_path=WEEK4_GOLD_SET_JSON, cases_path=WEEK4_SBA_LOANS_CSV)
+        return run_eval(examples=load_gold_suite())
 
 
 @app.get("/ablation")

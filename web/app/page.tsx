@@ -424,11 +424,14 @@ export default function Home() {
 
   async function loadEvaluation() {
     setActivityLogs((current) => current.filter((item) => item.panel !== "evaluation"));
-    await runProgressStream("/evaluation/stream", "evaluation", "Running 50-case evaluation");
+    startProgress("evaluation", "Running deterministic gold-set evaluation", readiness?.gold_set_cases ?? 0);
+    addActivityLog("evaluation", "benchmark_started", "Scoring the bundled gold set in deterministic mode.");
     const payload = await loadJson<EvalResult>("/evaluation", "evaluation");
     if (payload) {
       setEvalResult(payload);
-      finishProgress("evaluation", "Evaluation complete");
+      const count = payload.summary.overall.cases;
+      updateProgress({ completed: count, total: count, current: "Evaluation complete", status: "done" });
+      addActivityLog("evaluation", "benchmark_completed", `Scored ${count} gold-set cases.`);
     }
   }
 
@@ -910,7 +913,7 @@ export default function Home() {
           <p className="lede">
             Credit Loan Analysis & Review Agent for multi-agent small business loan review,
             live orchestration, contradiction handling, counterfactual explanations,
-            50-case evaluation, and human override audit logs.
+            gold-set evaluation, and human override audit logs.
           </p>
         </div>
         <ReadinessCard readiness={readiness} readinessError={readinessError} isRunning={isRunning} />
@@ -1059,6 +1062,7 @@ export default function Home() {
       {activeTab === "evaluation" && (
         <EvaluationPanel
           result={evalResult}
+          goldSetCases={readiness?.gold_set_cases}
           loading={loadingPanel === "evaluation"}
           onRun={loadEvaluation}
           progress={progressState?.panel === "evaluation" ? progressState : null}
@@ -1169,12 +1173,14 @@ function ReadinessCard({
 
 function EvaluationPanel({
   result,
+  goldSetCases,
   loading,
   onRun,
   progress,
   activityLogs
 }: {
   result: EvalResult | null;
+  goldSetCases?: number;
   loading: boolean;
   onRun: () => void;
   progress: ProgressState | null;
@@ -1184,9 +1190,9 @@ function EvaluationPanel({
   return (
     <section className="panel">
       <ActionHeader
-        eyebrow="50-case gold set"
+        eyebrow={goldSetCases ? `${goldSetCases}-case gold set` : "Gold set"}
         title="Evaluation"
-        detail="Runs the same 50-case Week 4 gold-set evaluation used by the LangSmith dataset."
+        detail="Runs the bundled gold-set benchmark in deterministic mode."
         buttonLabel={loading ? "Running evaluation" : "Run evaluation"}
         onRun={onRun}
         disabled={loading}
@@ -1204,9 +1210,7 @@ function EvaluationPanel({
           <DataTable
             rows={[
               { tier: "overall", ...result.summary.overall },
-              { tier: "clean", ...result.summary.by_tier.clean },
-              { tier: "ambiguous", ...result.summary.by_tier.ambiguous },
-              { tier: "adversarial", ...result.summary.by_tier.adversarial }
+              ...Object.entries(result.summary.by_tier).map(([tier, metrics]) => ({ tier, ...metrics }))
             ]}
           />
           <h3>Failure Categories</h3>

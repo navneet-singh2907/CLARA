@@ -1,0 +1,51 @@
+case_id,credit_score,years_in_business,prior_default,loan_amount_usd,jobs_supported,customer_contracts_missing,expected_risk_band,label_rationale
+HOLD-001,746,9,0,180000,7,0,LOW,Strong credit and established operations for a modest request
+HOLD-002,716,0.8,0,125000,3,0,MEDIUM,Good personal credit with very limited operating history
+HOLD-003,552,0.7,1,360000,5,0,HIGH,Weak credit and prior default combined with an unseasoned business
+HOLD-004,687,12,0,245000,8,0,LOW,Adequate credit and twelve years of operations with no default
+HOLD-005,,8,0,205000,5,0,MEDIUM,Missing credit score creates uncertainty despite established operations
+HOLD-006,727,12,1,155000,6,0,MEDIUM,Prior default merits review alongside strong credit and a modest request
+HOLD-007,614,0.6,0,890000,14,1,HIGH,Weak credit and an unproven business seeking a large amount without contracts
+HOLD-008,702,7,0,170000,4,1,LOW,Isolated contract documentation gap with otherwise strong credit signals
+HOLD-009,637,4.5,0,275000,8,0,MEDIUM,Below-average credit offsets a reasonable operating history
+HOLD-010,541,14,0,1240000,24,0,HIGH,Severely weak credit with substantial exposure despite long operating history
+HOLD-011,671,11,0,70000,2,0,LOW,Long operating history and modest request temper middling credit
+HOLD-012,688,,0,460000,11,0,MEDIUM,Unknown business tenure warrants review for this request size
+HOLD-013,715,0.3,0,1450000,28,1,HIGH,Large unverified request from a business with only a few months of history
+HOLD-014,779,3.6,0,610000,13,0,LOW,Strong credit and several years of operations support the request
+HOLD-015,627,9,0,85000,3,0,MEDIUM,Weak credit warrants attention despite seasoned operations and small exposure
+HOLD-016,,0.4,1,620000,10,1,HIGH,Default and minimal operating history compound missing underwriting evidence
+HOLD-017,709,4.2,0,360000,10,0,LOW,Good credit and an established business without obvious adverse factors
+HOLD-018,750,1.3,0,520000,12,0,MEDIUM,Strong credit offsets some risk from limited business history
+HOLD-019,598,3.4,1,590000,9,0,HIGH,Prior default and weak credit materially raise concern on a sizeable request
+HOLD-020,696,18,0,980000,21,0,LOW,Established business with adequate credit and clean default history
+HOLD-021,689,2.1,0,680000,8,1,MEDIUM,Sizable request and missing contracts with only a short operating record
+HOLD-022,573,1.6,0,240000,4,0,HIGH,Severely weak credit and limited operating history are both substantial concerns
+HOLD-023,731,5.2,0,105000,1,0,LOW,Strong credit and established operations with modest exposure
+HOLD-024,598,13,0,49000,2,0,MEDIUM,Weak credit merits review while established operations and small exposure moderate risk
+HOLD-025,650,0.7,0,1350000,19,0,HIGH,Very large request from a new business with marginal credit
+HOLD-026,714,8.5,0,420000,0,0,LOW,Established business and good credit with no clear adverse credit signal
+HOLD-027,646,2.3,0,570000,8,1,MEDIUM,Marginal credit and missing contracts on a sizeable request
+HOLD-028,586,7.5,1,125000,3,1,HIGH,Very weak credit and prior default outweigh the modest amount
+HOLD-029,721,6.5,0,310000,9,0,LOW,Good credit and stable tenure with no identified adverse factor
+HOLD-030,708,1.8,0,650000,14,1,MEDIUM,Limited tenure and unverified contracts on a sizable request despite good credit
+HOLD-031,665,1.2,1,740000,16,1,HIGH,Prior default and missing contracts compound risk from short tenure
+HOLD-032,680,6.2,0,210000,6,0,LOW,Adequate credit and established operations on a moderate request
+HOLD-033,,,0,98000,4,0,MEDIUM,Insufficient credit and tenure data warrant review with no known default
+HOLD-034,560,,1,460000,12,0,HIGH,Very weak credit and prior default with unknown operating tenure
+HOLD-035,752,2.8,0,155000,6,0,LOW,Strong credit and modest exposure with nearly three years of operations
+HOLD-036,693,5.5,1,225000,9,0,MEDIUM,Disclosed default warrants review with otherwise reasonable indicators
+HOLD-037,621,0.9,1,95000,3,0,HIGH,Weak credit and recent business formation compound prior default
+HOLD-038,699,10.2,0,570000,17,1,LOW,Established operations and adequate credit temper an isolated documentation gap
+HOLD-039,634,15,0,790000,22,0,MEDIUM,Weak credit and sizable exposure moderated by long operating history
+HOLD-040,583,2.6,0,1160000,12,1,HIGH,Very weak credit and large exposure with missing contract support
+HOLD-041,719,3.1,0,275000,7,0,LOW,Good credit and established operations without a material adverse signal
+HOLD-042,741,6.4,0,1600000,26,1,MEDIUM,Strong credit and tenure tempered by a large request without contract support
+HOLD-043,702,0.5,1,415000,5,0,HIGH,Prior default and very short operating history on a substantial request
+HOLD-044,674,9,0,135000,3,0,LOW,Modest exposure and established operations support adequate credit
+HOLD-045,655,1.7,0,190000,4,0,MEDIUM,Marginal credit and limited operating history with modest exposure
+HOLD-046,,2.7,1,800000,15,1,HIGH,Prior default and limited evidence on a sizeable request
+HOLD-047,765,15,0,1120000,32,0,LOW,Long tenure and strong credit support the larger request
+HOLD-048,,11.5,0,680000,16,1,MEDIUM,Long tenure offsets part of the uncertainty from missing credit and contracts
+HOLD-049,543,0.9,0,42000,2,0,HIGH,Extremely weak credit and short operating history despite small exposure
+HOLD-050,662,7.5,0,315000,9,1,MEDIUM,Marginal credit and missing contracts warrant closer review

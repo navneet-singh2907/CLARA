@@ -12,7 +12,7 @@ CLARA is a LangChain + LangGraph product for reviewing small business loan appli
 
 ## Portfolio Summary
 
-This project treats agentic AI as a high-stakes financial decision-support workflow rather than a simple automation demo. A LangGraph orchestrator coordinates specialist agents for term extraction, compliance review, and credit risk scoring. The system then surfaces contradictions, generates counterfactual explanations, supports reviewer policy modes, logs human overrides, exports a PDF review packet, and evaluates performance against a structured 50-case SBA-style Week 4 gold set.
+This project treats agentic AI as a high-stakes financial decision-support workflow rather than a simple automation demo. A LangGraph orchestrator coordinates specialist agents for term extraction, compliance review, and credit risk scoring. The system then surfaces contradictions, generates counterfactual explanations, supports reviewer policy modes, logs human overrides, exports a PDF review packet, and evaluates performance against a 100-case synthetic gold suite that includes the original 50 Week 4 cases.
 
 Default mode is deterministic so evaluation is reproducible. Live LangChain-backed LLM mode is the differentiator for the Agentic AI demo: it can route agents and judge models through Amazon Bedrock using IAM or through an OpenAI-compatible provider such as Nebius, displays live per-case progress for long evaluation runs, and can emit LangSmith traces for observability.
 
@@ -532,7 +532,25 @@ Generate the Markdown evaluation report:
 python -m loan_pipeline.eval.report
 ```
 
-Run the Week 4 50-case evaluation workflow:
+Run the expanded 100-case deterministic evaluation from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.run_gold_eval --output output/gold100-pipeline.json
+```
+
+The dashboard's **Evaluation** tab uses the same suite. It combines the original
+50 Week 4 cases with 50 new synthetic cases labeled for risk, compliance,
+escalation and outcome. The added cases share neutral guarantee and term values
+and retain the previously frozen risk labels. Their expected decisions are
+synthetic judgments rather than observed lending outcomes. To compare the two
+risk classifiers across all 100, set `TYPESAFE_API_KEY` locally and run:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.run_jev_eval --dataset gold100 --live --model jev-1.14.0 --output output/gold100-risk.json
+```
+
+The original Week 4, LangSmith, live evaluation stream, and two-judge benchmarks
+continue to use the original 50 cases. Run the historical Week 4 workflow:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\week4_export_dataset.py
